@@ -484,11 +484,6 @@ hr{border:0;border-top:1px solid var(--line2);margin:22px 24px 0}
 .blelog .ts{margin-left:auto;flex-shrink:0;color:#3c3c50}
 .ble-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ble-foot .cap{font-size:10px;color:var(--dim);line-height:1.6}
-.fw{margin:0 24px 24px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.24)}
-.fw summary{cursor:pointer;padding:13px 17px;font-size:11.5px;color:var(--muted);list-style-position:inside;transition:.2s}
-.fw summary:hover{color:var(--txt)}
-.fw pre{margin:0;padding:2px 19px 18px;font-size:10px;line-height:1.8;color:#8f96ad;overflow-x:auto;
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 
 @media(max-width:980px){
   .hero,.grid-main,.audio-band,.sea-inner{grid-template-columns:1fr}
@@ -736,48 +731,6 @@ hr{border:0;border-top:1px solid var(--line2);margin:22px 24px 0}
       </div>
     </div>
 
-    <details class="fw">
-      <summary>ESP32 固件参考实现（NimBLE，与本页协议一一对应，可直接对接烧录）</summary>
-      <pre>#include &lt;NimBLEDevice.h&gt;
-
-// 光拍 GP-01 · BLE 遥控（对应 GATT：FFB0 / FFB1 写 / FFB2 通知）
-static NimBLEServer*        srv;
-static NimBLECharacteristic* chRx;   // 手机 → 棒
-static NimBLECharacteristic* chTx;   // 棒 → 手机
-
-class RxCb : public NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* c) override {
-    String s(c-&gt;getValue().c_str());          // 一行 JSON 指令
-    if      (s.indexOf("\"mode\"")   &gt;= 0) setScreenMode(s);  // wave / lite / particle
-    else if (s.indexOf("\"color\"")  &gt;= 0) setFanColor(s);    // #rrggbb → 外圈 RGB
-    else if (s.indexOf("\"bright\"") &gt;= 0) setBrightness(s);  // 20–100 → PWM 占空
-    else if (s.indexOf("\"vib\"")    &gt;= 0) setVibEnable(s);
-    else if (s.indexOf("\"tap\"")    &gt;= 0) onBeatTap();       // 手机也是节拍源
-    else if (s.indexOf("\"play\"")   &gt;= 0) startShow();       // 经 ESP-NOW 群发对齐
-    else if (s.indexOf("\"stop\"")   &gt;= 0) stopShow();
-  }
-};
-
-void setup() {
-  NimBLEDevice::init("光拍 GP-01");            // 广播名 = 手机扫描过滤前缀
-  NimBLEDevice::setMTU(247);
-  srv = NimBLEDevice::createServer();
-  NimBLEService* svc = srv-&gt;createService("FFB0");
-  chRx = svc-&gt;createCharacteristic("FFB1", NIMBLE_PROPERTY::WRITE);
-  chRx-&gt;setCallbacks(new RxCb());
-  chTx = svc-&gt;createCharacteristic("FFB2", NIMBLE_PROPERTY::NOTIFY);
-  svc-&gt;start();
-  NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
-  adv-&gt;addServiceUUID("FFB0");                // 广播携带服务，便于按 UUID 过滤
-  adv-&gt;setMinInterval(99);  adv-&gt;setMaxInterval(500);  // 100 ms 快广播
-  adv-&gt;start();
-}
-
-void loop() {
-  // 每个真实节拍点：notify 给手机 {"c":"beat","i":n,"bpm":120}
-  if (beatNow()) chTx-&gt;notify(beatJson());
-}</pre>
-    </details>
   </section>
 
   <!-- ============ 音源 / EQ 调节 ============ -->
